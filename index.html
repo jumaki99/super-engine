@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>G2 대화</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --card: #ffffff; --text: #1d1d1b; --muted: #6b6b66;
+    --line: #e2e2dc; --accent: #2f6fed; --accent-text: #ffffff;
+    --ok: #1f8a4c; --bad: #c0392b; --me: #e8efff; --ai: #f0f0ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141413; --card: #1e1e1c; --text: #ededea; --muted: #a0a09a;
+      --line: #33332f; --accent: #5b8cff; --accent-text: #0d0d0c;
+      --ok: #4cc27f; --bad: #ff6b5c; --me: #22304d; --ai: #2a2a27;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px 16px 120px; }
+  h1 { font-size: 22px; margin: 4px 0 16px; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  p.hint { color: var(--muted); font-size: 14px; margin: 4px 0 10px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text);
+    border-radius: 10px; padding: 10px 14px; cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .5; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 10px 0 4px; }
+  input, select, textarea { width: 100%; font: inherit; padding: 10px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  #status { font-size: 14px; color: var(--muted); min-height: 21px; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  #log { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .msg { padding: 10px 12px; border-radius: 12px; white-space: pre-wrap; word-break: break-word; }
+  .msg.user { background: var(--me); align-self: flex-end; max-width: 88%; }
+  .msg.assistant { background: var(--ai); align-self: flex-start; max-width: 88%; }
+  .msg small { display: block; color: var(--muted); font-size: 12px; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line);
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+  #bar .inner { max-width: 640px; margin: 0 auto; display: flex; gap: 8px; }
+  #bar input { flex: 1; }
+  #mic.on { background: var(--bad); border-color: var(--bad); color: #fff; }
+  details summary { cursor: pointer; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>G2 대화</h1>
+
+  <!-- 시험 1: 이어폰으로 소리가 나오는지 -->
+  <section id="test1">
+    <h2>시험 1 · 이어폰으로 소리 나오는지</h2>
+    <p class="hint">이어폰을 연결한 뒤 버튼을 누르세요. "삐" 소리 다음에 한국어 목소리가 나와야 합니다.</p>
+    <div class="row">
+      <button class="primary" id="beepBtn">🔊 소리 시험</button>
+      <button id="heardYes">들렸어요</button>
+      <button id="heardNo">안 들렸어요</button>
+    </div>
+    <p id="test1Result" class="hint"></p>
+  </section>
+
+  <section>
+    <details id="settings">
+      <summary>설정 (AI 선택 · API 키)</summary>
+      <label for="provider">대화할 AI</label>
+      <select id="provider">
+        <option value="claude">Claude (Anthropic)</option>
+        <option value="gpt">GPT (OpenAI)</option>
+      </select>
+      <label for="claudeKey">Claude API 키</label>
+      <input id="claudeKey" type="password" autocomplete="off" placeholder="sk-ant-...">
+      <label for="claudeModel">Claude 모델</label>
+      <input id="claudeModel" value="claude-sonnet-5-5">
+      <label for="gptKey">OpenAI API 키</label>
+      <input id="gptKey" type="password" autocomplete="off" placeholder="sk-...">
+      <label for="gptModel">GPT 모델</label>
+      <input id="gptModel" value="gpt-5">
+      <label><input id="speak" type="checkbox" checked style="width:auto"> 답을 소리로 읽어주기</label>
+      <p class="hint">키는 이 기기의 브라우저에만 저장되고, 해당 AI 회사 서버로만 전송됩니다.</p>
+      <div class="row"><button id="clearBtn">대화 지우기</button></div>
+    </details>
+  </section>
+
+  <section>
+    <h2>대화</h2>
+    <div id="status"></div>
+    <div id="log"></div>
+  </section>
+</main>
+
+<div id="bar">
+  <div class="inner">
+    <button id="mic" title="말하기">🎤</button>
+    <input id="text" placeholder="말하거나 입력하세요" enterkeyhint="send">
+    <button class="primary" id="send">보내기</button>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('g2.' + k); return v === null ? d : v; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('g2.' + k, v); } catch {} },
+};
+
+const SYSTEM = '너는 이어폰으로 듣는 음성 대화 비서야. 한국어로, 짧고 자연스럽게 말하듯 답해. 목록·표·마크다운은 쓰지 마.';
+let history = [];
+
+// ---------- 설정 저장 ----------
+for (const id of ['provider', 'claudeKey', 'claudeModel', 'gptKey', 'gptModel']) {
+  const el = $(id);
+  el.value = store.get(id, el.value);
+  el.addEventListener('change', () => store.set(id, el.value));
+}
+$('speak').checked = store.get('speak', '1') === '1';
+$('speak').addEventListener('change', () => store.set('speak', $('speak').checked ? '1' : '0'));
+if (!$('claudeKey').value && !$('gptKey').value) $('settings').open = true;
+
+function setStatus(msg, cls = '') { const s = $('status'); s.textContent = msg; s.className = cls; }
+
+// ---------- 소리 ----------
+let audioCtx;
+function beep(ms = 600, freq = 880) {
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + ms / 1000);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(); osc.stop(audioCtx.currentTime + ms / 1000);
+  return new Promise((r) => setTimeout(r, ms + 100));
+}
+
+function koreanVoice() {
+  const vs = speechSynthesis.getVoices();
+  return vs.find((v) => v.lang && v.lang.toLowerCase().startsWith('ko')) || null;
+}
+
+function speak(text) {
+  return new Promise((resolve) => {
+    if (!('speechSynthesis' in window)) return resolve(false);
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ko-KR';
+    const v = koreanVoice(); if (v) u.voice = v;
+    u.onend = () => resolve(true);
+    u.onerror = () => resolve(false);
+    speechSynthesis.speak(u);
+  });
+}
+
+// iOS 등은 사용자가 버튼을 누른 순간에만 소리를 허용하므로, 누를 때 미리 깨워둔다.
+function unlockAudio() {
+  try { if ('speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch {}
+  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch {}
+}
+
+$('beepBtn').addEventListener('click', async () => {
+  $('test1Result').textContent = '재생 중…';
+  await beep();
+  const ok = await speak('이어폰 소리 시험입니다. 이 목소리가 들리면 성공이에요.');
+  $('test1Result').textContent = ok
+    ? '재생 끝. 이어폰에서 들렸나요?'
+    : '삐 소리는 냈지만, 이 브라우저는 음성 읽기를 지원하지 않거나 막았습니다.';
+});
+$('heardYes').addEventListener('click', () => {
+  store.set('test1', 'pass');
+  $('test1Result').innerHTML = '<span class="ok">✔ 시험 1 통과: 이어폰으로 소리가 나옵니다.</span>';
+});
+$('heardNo').addEventListener('click', () => {
+  store.set('test1', 'fail');
+  $('test1Result').innerHTML = '<span class="bad">✘ 안 들림.</span> 확인할 것: ① 휴대폰 무음/벨소리 스위치 끄기 ② 미디어 볼륨 올리기 ③ 블루투스 이어폰이 "미디어 오디오"로 연결됐는지 ④ 다른 앱(음악)에서는 이어폰으로 나오는지';
+});
+if (store.get('test1', '') === 'pass') $('test1Result').innerHTML = '<span class="ok">✔ 시험 1 통과 (이전 기록)</span>';
+if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => {};
+
+// ---------- AI 호출 ----------
+async function askClaude(messages) {
+  const key = $('claudeKey').value.trim();
+  if (!key) throw new Error('설정에 Claude API 키를 넣어주세요.');
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': key,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({ model: $('claudeModel').value.trim(), max_tokens: 1024, system: SYSTEM, messages }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error('Claude 오류 ' + res.status + ': ' + (data.error?.message || res.statusText));
+  return (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
+}
+
+async function askGPT(messages) {
+  const key = $('gptKey').value.trim();
+  if (!key) throw new Error('설정에 OpenAI API 키를 넣어주세요.');
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+    body: JSON.stringify({ model: $('gptModel').value.trim(), messages: [{ role: 'system', content: SYSTEM }, ...messages] }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error('GPT 오류 ' + res.status + ': ' + (data.error?.message || res.statusText));
+  return (data.choices?.[0]?.message?.content || '').trim();
+}
+
+function addMsg(role, text, who) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + role;
+  if (who) { const s = document.createElement('small'); s.textContent = who; d.appendChild(s); }
+  d.appendChild(document.createTextNode(text));
+  $('log').appendChild(d);
+  d.scrollIntoView({ behavior: 'smooth', block: 'end' });
+}
+
+let busy = false;
+async function send(text) {
+  text = (text || '').trim();
+  if (!text || busy) return;
+  busy = true; $('send').disabled = true;
+  const provider = $('provider').value;
+  const who = provider === 'claude' ? 'Claude' : 'GPT';
+  addMsg('user', text);
+  history.push({ role: 'user', content: text });
+  setStatus(who + '가 생각하는 중…');
+  try {
+    const reply = provider === 'claude' ? await askClaude(history) : await askGPT(history);
+    history.push({ role: 'assistant', content: reply });
+    addMsg('assistant', reply, who);
+    setStatus('');
+    if ($('speak').checked) speak(reply.replace(/[*#`_>]/g, ''));
+  } catch (e) {
+    history.pop();
+    setStatus(e.message, 'bad');
+  } finally {
+    busy = false; $('send').disabled = false;
+  }
+}
+
+$('send').addEventListener('click', () => { unlockAudio(); const t = $('text').value; $('text').value = ''; send(t); });
+$('text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) $('send').click(); });
+$('clearBtn').addEventListener('click', () => { history = []; $('log').innerHTML = ''; setStatus(''); });
+
+// ---------- 음성 인식 (말하기) ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+if (!SR) {
+  $('mic').disabled = true;
+  $('mic').title = '이 브라우저는 음성 인식을 지원하지 않습니다';
+} else {
+  $('mic').addEventListener('click', () => {
+    unlockAudio();
+    if (rec) { rec.stop(); return; }
+    speechSynthesis.cancel();
+    rec = new SR();
+    rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = false;
+    let finalText = '';
+    rec.onresult = (e) => {
+      let interim = '';
+      for (const r of e.results) (r.isFinal ? (finalText = r[0].transcript) : (interim += r[0].transcript));
+      $('text').value = finalText || interim;
+    };
+    rec.onerror = (e) => setStatus('음성 인식 오류: ' + e.error, 'bad');
+    rec.onend = () => {
+      $('mic').classList.remove('on'); rec = null;
+      const t = $('text').value; $('text').value = '';
+      if (t.trim()) send(t); else setStatus('');
+    };
+    $('mic').classList.add('on');
+    setStatus('듣는 중… 말을 멈추면 자동으로 보냅니다.');
+    rec.start();
+  });
+}
+</script>
+</body>
+</html>
