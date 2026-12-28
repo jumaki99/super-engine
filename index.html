@@ -213,13 +213,13 @@ async function askGPT(messages) {
 }
 
 function addMsg(role, text, who) {
+  window.g2Glasses?.message(who || '나', text);
   const d = document.createElement('div');
   d.className = 'msg ' + role;
   if (who) { const s = document.createElement('small'); s.textContent = who; d.appendChild(s); }
   d.appendChild(document.createTextNode(text));
   $('log').appendChild(d);
   d.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  window.g2Glasses?.message(who || '나', text);
 }
 
 let busy = false;
