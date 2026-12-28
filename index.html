@@ -121,7 +121,7 @@ $('speak').checked = store.get('speak', '1') === '1';
 $('speak').addEventListener('change', () => store.set('speak', $('speak').checked ? '1' : '0'));
 if (!$('claudeKey').value && !$('gptKey').value) $('settings').open = true;
 
-function setStatus(msg, cls = '') { const s = $('status'); s.textContent = msg; s.className = cls; }
+function setStatus(msg, cls = '') { const s = $('status'); s.textContent = msg; s.className = cls; window.g2Glasses?.status(msg, cls === 'bad'); }
 
 // ---------- 소리 ----------
 let audioCtx;
@@ -219,6 +219,7 @@ function addMsg(role, text, who) {
   d.appendChild(document.createTextNode(text));
   $('log').appendChild(d);
   d.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  window.g2Glasses?.message(who || '나', text);
 }
 
 let busy = false;
@@ -247,7 +248,7 @@ async function send(text) {
 
 $('send').addEventListener('click', () => { unlockAudio(); const t = $('text').value; $('text').value = ''; send(t); });
 $('text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) $('send').click(); });
-$('clearBtn').addEventListener('click', () => { history = []; $('log').innerHTML = ''; setStatus(''); });
+$('clearBtn').addEventListener('click', () => { history = []; $('log').innerHTML = ''; setStatus(''); window.g2Glasses?.clear(); });
 
 // ---------- 음성 인식 (말하기) ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -280,5 +281,6 @@ if (!SR) {
   });
 }
 </script>
+<script src="glasses.js"></script>
 </body>
 </html>

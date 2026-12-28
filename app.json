@@ -1,0 +1,17 @@
+{
+  "package_id": "com.jumaki99.g2chat",
+  "edition": "202601",
+  "name": "G2 대화",
+  "version": "1.0.0",
+  "min_app_version": "2.2.10",
+  "min_sdk_version": "0.0.16",
+  "entrypoint": "index.html",
+  "permissions": [
+    {
+      "name": "network",
+      "desc": "Sends your message to the AI service you chose (Claude or GPT) and receives its answer.",
+      "whitelist": ["https://api.anthropic.com", "https://api.openai.com"]
+    }
+  ],
+  "supported_languages": ["ko"]
+}
