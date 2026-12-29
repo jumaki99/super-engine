@@ -6,102 +6,167 @@
 <title>G2 대화</title>
 <style>
   :root {
-    --bg: #f6f6f4; --card: #ffffff; --text: #1d1d1b; --muted: #6b6b66;
-    --line: #e2e2dc; --accent: #2f6fed; --accent-text: #ffffff;
-    --ok: #1f8a4c; --bad: #c0392b; --me: #e8efff; --ai: #f0f0ec;
+    --bg: #f3f6f4; --card: #ffffff; --text: #17201b; --muted: #637069; --line: #dde5e0;
+    --accent: #0b7a53; --accent-text: #ffffff; --soft: #e2f2ea; --ok: #0b7a53; --bad: #c0392b;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #141413; --card: #1e1e1c; --text: #ededea; --muted: #a0a09a;
-      --line: #33332f; --accent: #5b8cff; --accent-text: #0d0d0c;
-      --ok: #4cc27f; --bad: #ff6b5c; --me: #22304d; --ai: #2a2a27;
+      --bg: #0e1311; --card: #18201c; --text: #e8efeb; --muted: #94a39b; --line: #2a352f;
+      --accent: #4fd69c; --accent-text: #06170f; --soft: #1b3329; --ok: #4fd69c; --bad: #ff7b6b;
     }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
-  main { max-width: 640px; margin: 0 auto; padding: 16px 16px 170px; }
-  h1 { font-size: 22px; margin: 4px 0 16px; }
-  h2 { font-size: 17px; margin: 0 0 8px; }
-  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
-  p.hint { color: var(--muted); font-size: 14px; margin: 4px 0 10px; }
-  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text);
-    border-radius: 10px; padding: 10px 14px; cursor: pointer; }
+  [hidden] { display: none !important; }
+  body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text);
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+  button, input, select { font: inherit; color: inherit; }
+  button { border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 10px 16px; cursor: pointer; }
   button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
-  button:disabled { opacity: .5; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  label { display: block; font-size: 14px; color: var(--muted); margin: 10px 0 4px; }
-  input, select, textarea { width: 100%; font: inherit; padding: 10px; border-radius: 10px;
-    border: 1px solid var(--line); background: var(--bg); color: var(--text); }
-  #status { max-width: 640px; margin: 0 auto 6px; font-size: 14px; color: var(--muted); }
-  #status:empty { display: none; }
-  #status.bad { color: var(--bad); }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -.02em; }
+  h2 { font-size: 16px; margin: 0 0 4px; }
+  .hint { color: var(--muted); font-size: 14px; margin: 4px 0 10px; }
+  .hint.bad { color: var(--bad); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
   .ok { color: var(--ok); } .bad { color: var(--bad); }
-  #log { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
-  .msg { scroll-margin-bottom: 150px; padding: 10px 12px; border-radius: 12px; white-space: pre-wrap; word-break: break-word; }
-  .msg.user { background: var(--me); align-self: flex-end; max-width: 88%; }
-  .msg.assistant { background: var(--ai); align-self: flex-start; max-width: 88%; }
-  .msg small { display: block; color: var(--muted); font-size: 12px; }
-  #bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line);
+
+  header { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line);
+    padding: calc(10px + env(safe-area-inset-top)) 16px 12px; }
+  header > * { max-width: 640px; margin: 0 auto; }
+  .title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  #glassesNote { margin: -4px auto 8px; }
+  .icon { width: 44px; height: 44px; padding: 0; flex: none; display: grid; place-items: center; border-radius: 50%; }
+  .title .icon { background: none; border-color: transparent; }
+  #rooms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  #rooms button { display: grid; justify-items: center; gap: 3px; padding: 9px 2px 7px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  #rooms button * { pointer-events: none; }
+  #rooms button.on { background: var(--soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+  main { max-width: 640px; margin: 0 auto; padding: 16px 16px 170px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  .panel p { margin: 0 0 12px; } .panel p:last-child { margin: 0; }
+  #liveBtn, #wakeBtn { width: 100%; }
+  #liveBtn.on, #wakeBtn.on { background: var(--bad); border-color: var(--bad); color: #fff; }
+  #empty { text-align: center; color: var(--muted); padding: 56px 24px; margin: 0; }
+  #log { display: flex; flex-direction: column; gap: 10px; }
+  .msg { scroll-margin-bottom: 150px; padding: 10px 14px; border-radius: 18px; max-width: 86%; white-space: pre-wrap; }
+  .msg.user { background: var(--accent); color: var(--accent-text); align-self: flex-end; border-bottom-right-radius: 5px; }
+  .msg.assistant { background: var(--card); border: 1px solid var(--line); align-self: flex-start; border-bottom-left-radius: 5px; }
+  .msg small { display: block; color: var(--accent); font-size: 12px; font-weight: 600; }
+
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--line);
     padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
   #bar .inner { max-width: 640px; margin: 0 auto; display: flex; gap: 8px; }
-  #bar input { flex: 1; }
+  #bar input { flex: 1; min-width: 0; border-radius: 22px; padding: 9px 16px; background: var(--card); }
+  #status { max-width: 640px; margin: 0 auto 8px; font-size: 14px; color: var(--muted); }
+  #status:empty { display: none; }
+  #status.bad { color: var(--bad); }
   #mic.on { background: var(--bad); border-color: var(--bad); color: #fff; }
-  details summary { cursor: pointer; font-weight: 600; }
+
+  input, select { width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); }
+  #settings { width: min(640px, 100%); max-width: none; max-height: 92dvh; margin: auto auto 0; padding: 0 16px calc(20px + env(safe-area-inset-bottom));
+    border: 0; border-radius: 20px 20px 0 0; background: var(--bg); color: var(--text); }
+  #settings::backdrop { background: rgb(0 0 0 / .5); }
+  #settings .title { position: sticky; top: 0; background: var(--bg); padding: 14px 0 10px; margin: 0; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
+  label.check { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 16px; margin: 0; }
+  label.check input { width: 20px; height: 20px; accent-color: var(--accent); }
 </style>
 </head>
 <body>
+<header>
+  <div class="title">
+    <h1>G2 대화</h1>
+    <button class="icon" id="settingsBtn" aria-label="설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button>
+  </div>
+  <div id="rooms">
+    <button data-room="chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg>대화</button>
+    <button data-room="live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>상시 대화</button>
+    <button data-room="gemini"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 5.5 3.5 8 9 9-5.5 1-8 3.5-9 9-1-5.5-3.5-8-9-9 5.5-1 8-3.5 9-9z"/></svg>Gemini</button>
+    <button data-room="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15zM10 21h4"/></svg>알림</button>
+  </div>
+</header>
+
 <main>
-  <h1>G2 대화</h1>
-
-  <!-- 시험 1: 이어폰으로 소리가 나오는지 -->
-  <section id="test1">
-    <h2>시험 1 · 이어폰으로 소리 나오는지</h2>
-    <p class="hint">이어폰을 연결한 뒤 버튼을 누르세요. "삐" 소리 다음에 한국어 목소리가 나와야 합니다.</p>
-    <div class="row">
-      <button class="primary" id="beepBtn">🔊 소리 시험</button>
-      <button id="heardYes">들렸어요</button>
-      <button id="heardNo">안 들렸어요</button>
-    </div>
-    <p id="test1Result" class="hint"></p>
-  </section>
-
-  <section>
-    <details id="settings">
-      <summary>설정 (AI 선택 · API 키)</summary>
-      <label for="provider">대화할 AI</label>
-      <select id="provider">
-        <option value="claude">Claude (Anthropic)</option>
-        <option value="gpt">GPT (OpenAI)</option>
-      </select>
-      <label for="claudeKey">Claude API 키</label>
-      <input id="claudeKey" type="password" autocomplete="off" placeholder="sk-ant-...">
-      <label for="claudeModel">Claude 모델</label>
-      <input id="claudeModel" value="claude-sonnet-5-5">
-      <label for="gptKey">OpenAI API 키</label>
-      <input id="gptKey" type="password" autocomplete="off" placeholder="sk-...">
-      <label for="gptModel">GPT 모델</label>
-      <input id="gptModel" value="gpt-6.2-sol">
-      <label><input id="speak" type="checkbox" checked style="width:auto"> 답을 소리로 읽어주기</label>
-      <p class="hint">키는 이 기기의 브라우저에만 저장되고, 해당 AI 회사 서버로만 전송됩니다.</p>
-      <div class="row"><button id="clearBtn">대화 지우기</button></div>
-    </details>
-  </section>
-
-  <section>
-    <h2>대화</h2>
-    <div id="log"></div>
-  </section>
+  <div class="panel" id="livePanel" hidden>
+    <p>켜 두면 버튼을 누르지 않아도 듣고 답합니다. 답을 읽는 동안에는 듣지 않습니다.</p>
+    <button class="primary" id="liveBtn">상시 대화 시작</button>
+  </div>
+  <div class="panel" id="geminiPanel" hidden>
+    <p>켜 두면 어느 칸에 있든 "제미나이, 내일 날씨 어때?"처럼 부를 때 Gemini가 답합니다. 이 앱이 열려 있는 동안에만 듣습니다.</p>
+    <button class="primary" id="wakeBtn">제미나이 호출 켜기</button>
+  </div>
+  <div class="panel" id="alertsPanel" hidden><p>아이폰에서는 이 앱이 카카오톡 등 다른 앱의 알림을 읽거나 답장할 수 없습니다. 알림을 안경에서 보려면 Even 앱의 Settings > Notifications > Glasses에서 켜고, Sources > Mobile apps에서 앱을 고르세요.</p></div>
+  <p id="empty"></p>
+  <div id="log"></div>
 </main>
 
 <div id="bar">
   <div id="status" role="status"></div>
   <div class="inner">
-    <button id="mic" title="말하기">🎤</button>
+    <button class="icon" id="mic" title="말하기" aria-label="말하기"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <input id="text" placeholder="말하거나 입력하세요" enterkeyhint="send">
-    <button class="primary" id="send">보내기</button>
+    <button class="primary icon" id="send" title="보내기" aria-label="보내기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5 11l7-7 7 7"/></svg></button>
   </div>
 </div>
+
+<dialog id="settings">
+  <div class="title">
+    <h1>설정</h1>
+    <button id="settingsClose">완료</button>
+  </div>
+    <section class="panel">
+      <h2>대화</h2>
+      <label for="provider">대화와 상시 대화에서 답할 AI</label>
+      <select id="provider">
+        <option value="claude">Claude (Anthropic)</option>
+        <option value="gpt">GPT (OpenAI)</option>
+      </select>
+      <label for="stt">상시 대화와 제미나이 호출에서 듣는 방법</label>
+      <select id="stt">
+        <option value="browser">브라우저 음성 인식</option>
+        <option value="gemini">안경 마이크 + Gemini (Even 앱 안에서만)</option>
+      </select>
+      <p class="hint">안경 마이크를 고르면 상시 대화나 제미나이 호출을 켠 동안 주변에서 들리는 말소리가 Google Gemini로 전송되고, 아래 Gemini 키로 사용량이 청구될 수 있습니다.</p>
+      <label class="check"><input id="speak" type="checkbox" checked> 답을 소리로 읽어주기</label>
+    </section>
+    <p class="hint">API 키는 이 기기의 브라우저에만 저장되고, 해당 AI 회사 서버로만 전송됩니다.</p>
+    <section class="panel">
+      <h2>Claude</h2>
+      <label for="claudeKey">API 키</label>
+      <input id="claudeKey" type="password" autocomplete="off" placeholder="sk-ant-...">
+      <label for="claudeModel">모델</label>
+      <input id="claudeModel" value="claude-sonnet-5-5">
+    </section>
+    <section class="panel">
+      <h2>GPT</h2>
+      <label for="gptKey">API 키</label>
+      <input id="gptKey" type="password" autocomplete="off" placeholder="sk-...">
+      <label for="gptModel">모델</label>
+      <input id="gptModel" value="gpt-6.2-sol">
+    </section>
+    <section class="panel">
+      <h2>Gemini</h2>
+      <label for="geminiKey">API 키</label>
+      <input id="geminiKey" type="password" autocomplete="off" placeholder="AIza...">
+      <label for="geminiModel">모델</label>
+      <input id="geminiModel" value="gemini-3.8-flash">
+    </section>
+    <!-- 시험 1: 이어폰으로 소리가 나오는지 -->
+    <section class="panel" id="test1">
+      <h2>이어폰 소리 시험</h2>
+      <p class="hint">이어폰을 연결한 뒤 누르세요. "삐" 소리 다음에 한국어 목소리가 나와야 합니다.</p>
+      <div class="row">
+        <button class="primary" id="beepBtn">소리 시험</button>
+        <button id="heardYes">들렸어요</button>
+        <button id="heardNo">안 들렸어요</button>
+      </div>
+      <p id="test1Result" class="hint"></p>
+    </section>
+    <button id="clearBtn">지금 칸의 대화 지우기</button>
+</dialog>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -111,21 +176,29 @@ const store = {
 };
 
 const SYSTEM = '너는 이어폰으로 듣는 음성 대화 비서야. 한국어로, 짧고 자연스럽게 말하듯 답해. 목록·표·마크다운은 쓰지 마.';
-let history = [];
+// 안경의 네 칸과 같은 방. 대화 기록은 방마다 따로 둔다.
+const histories = { chat: [], live: [], gemini: [] };
+let room = 'chat';
 
 // ---------- 설정 저장 ----------
 // gpt-5는 2026-12-11에 종료됐다. 예전에 저장된 값이 남아 있으면 새 기본값을 쓴다.
 if (store.get('gptModel', '') === 'gpt-5') store.set('gptModel', $('gptModel').value);
-for (const id of ['provider', 'claudeKey', 'claudeModel', 'gptKey', 'gptModel']) {
+for (const id of ['provider', 'claudeKey', 'claudeModel', 'gptKey', 'gptModel', 'geminiKey', 'geminiModel', 'stt']) {
   const el = $(id);
   el.value = store.get(id, el.value);
   el.addEventListener('change', () => store.set(id, el.value));
 }
 $('speak').checked = store.get('speak', '1') === '1';
 $('speak').addEventListener('change', () => store.set('speak', $('speak').checked ? '1' : '0'));
-if (!$('claudeKey').value && !$('gptKey').value) $('settings').open = true;
+if (!$('claudeKey').value && !$('gptKey').value && !$('geminiKey').value) $('settings').showModal();
+$('settingsBtn').addEventListener('click', () => $('settings').showModal());
+$('settingsClose').addEventListener('click', () => $('settings').close());
+$('settings').addEventListener('click', (e) => { if (e.target === $('settings')) $('settings').close(); }); // 바깥을 누르면 닫는다
 
-function setStatus(msg, cls = '') { const s = $('status'); s.textContent = msg; s.className = cls; window.g2Glasses?.status(msg, cls === 'bad'); }
+function setStatus(msg, cls = '', where = room) {
+  if (where === room) { const s = $('status'); s.textContent = msg; s.className = cls; }
+  window.g2Glasses?.status(where, msg, cls === 'bad');
+}
 
 // ---------- 소리 ----------
 let audioCtx;
@@ -237,13 +310,35 @@ async function askGPT(messages) {
   return checkReply('GPT', (choice?.message?.content || '').trim(), !!choice?.message?.refusal, choice?.finish_reason === 'length');
 }
 
-function addMsg(role, text, who) {
-  window.g2Glasses?.message(who || '나', text);
+async function askGemini(messages) {
+  const key = $('geminiKey').value.trim();
+  if (!key) throw new Error('설정에 Gemini API 키를 넣어주세요.');
+  return callGemini(key, {
+    systemInstruction: { parts: [{ text: SYSTEM }] },
+    contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+  });
+}
+
+async function callGemini(key, body, allowEmpty) {
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent($('geminiModel').value.trim()) + ':generateContent';
+  const data = await callApi('Gemini', url, { 'x-goog-api-key': key }, body);
+  const answer = data.candidates?.[0];
+  const text = (answer?.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join('').trim();
+  const refused = !!data.promptFeedback?.blockReason || ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST'].includes(answer?.finishReason);
+  if (allowEmpty && !text && !refused) return '';
+  return checkReply('Gemini', text, refused, answer?.finishReason === 'MAX_TOKENS');
+}
+
+function addMsg(where, role, text, who) {
+  window.g2Glasses?.message(where, who || '나', text);
   const d = document.createElement('div');
   d.className = 'msg ' + role;
+  d.dataset.room = where;
+  d.hidden = where !== room;
   if (who) { const s = document.createElement('small'); s.textContent = who; d.appendChild(s); }
   d.appendChild(document.createTextNode(text));
   $('log').appendChild(d);
+  updateEmpty();
   d.scrollIntoView({ behavior: 'smooth', block: 'end' });
   return d;
 }
@@ -251,29 +346,50 @@ function addMsg(role, text, who) {
 let busy = false;
 function setBusy(on) {
   busy = on;
-  $('send').disabled = on; $('clearBtn').disabled = on; $('mic').disabled = on || !SR;
+  if (on) window.g2Live?.hush();
+  $('send').disabled = on; $('clearBtn').disabled = on; updateMic();
 }
-async function send(text) {
+const EMPTY = {
+  chat: 'Claude나 GPT에게 물어보세요. 마이크를 누르고 말하거나 아래에 입력하면 됩니다.',
+  live: '아직 나눈 대화가 없습니다.',
+  gemini: 'Gemini에게 물어보세요. 마이크를 누르고 말하거나 아래에 입력하면 됩니다.',
+};
+function updateEmpty() {
+  $('empty').textContent = EMPTY[room] || '';
+  $('empty').hidden = !EMPTY[room] || !!document.querySelector(`#log [data-room="${room}"]`);
+}
+function updateMic() { $('mic').disabled = busy || !SR || room === 'alerts' || window.g2Live?.on || (window.g2Live?.wake && $('stt').value === 'browser'); }
+
+let lastReply = '';
+let speaking = Promise.resolve(); // 답을 읽는 중이면 끝날 때 풀린다. 상시 대화가 자기 목소리를 듣지 않게 한다.
+const AIS = { claude: ['Claude', askClaude], gpt: ['GPT', askGPT], gemini: ['Gemini', askGemini] };
+
+// 답을 받으면 true.
+async function send(text, where = room) {
   text = (text || '').trim();
-  if (!text) return;
-  if (busy) { $('text').value = text; return; }
+  if (!text) return false;
+  if (where === 'alerts') { setStatus('알림 칸에서는 대화할 수 없어요. 다른 칸을 골라 주세요.', 'bad'); return false; }
+  if (busy) { $('text').value = text; return false; }
   setBusy(true);
-  const provider = $('provider').value;
-  const who = provider === 'claude' ? 'Claude' : 'GPT';
-  const bubble = addMsg('user', text);
+  const [who, ask] = AIS[where === 'gemini' ? 'gemini' : $('provider').value];
+  const history = histories[where];
+  const bubble = addMsg(where, 'user', text);
   history.push({ role: 'user', content: text });
-  setStatus(who + '가 생각하는 중…');
+  setStatus(who + '가 생각하는 중…', '', where);
   try {
-    const reply = provider === 'claude' ? await askClaude(history) : await askGPT(history);
+    const reply = await ask(history);
     history.push({ role: 'assistant', content: reply });
-    addMsg('assistant', reply, who);
-    setStatus('');
-    if ($('speak').checked) speak(reply.replace(/[*#`_>]/g, ''));
+    addMsg(where, 'assistant', reply, who);
+    setStatus('', '', where);
+    lastReply = reply;
+    if ($('speak').checked) speaking = speak(reply.replace(/[*#`_>]/g, ''));
+    return true;
   } catch (e) {
     history.pop();
     // 다시 말하지 않고 '보내기'만 눌러도 되도록 질문을 입력칸에 돌려놓는다.
-    if (!$('text').value) { $('text').value = text; bubble.remove(); }
-    setStatus(e.message, 'bad');
+    if (where === room && !window.g2Live?.on && !window.g2Live?.wake && !$('text').value) { $('text').value = text; bubble.remove(); updateEmpty(); }
+    setStatus(e.message, 'bad', where);
+    return false;
   } finally {
     setBusy(false);
   }
@@ -281,7 +397,37 @@ async function send(text) {
 
 $('send').addEventListener('click', () => { unlockAudio(); const t = $('text').value; $('text').value = ''; send(t); });
 $('text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) $('send').click(); });
-$('clearBtn').addEventListener('click', () => { history = []; $('log').innerHTML = ''; setStatus(''); window.g2Glasses?.clear(); });
+$('clearBtn').addEventListener('click', () => { 
+  if (histories[room]) histories[room] = [];
+  document.querySelectorAll(`#log [data-room="${room}"]`).forEach((m) => m.remove());
+  updateEmpty(); $('settings').close();
+  setStatus(''); window.g2Glasses?.clear(room);
+});
+
+// ---------- 칸 고르기 ----------
+function selectRoom(next) {
+  if (next !== 'live') window.g2Live?.stop();
+  if (next !== room) { $('status').textContent = ''; $('status').className = ''; }
+  room = next;
+  for (const b of $('rooms').children) b.classList.toggle('on', b.dataset.room === room);
+  for (const m of $('log').children) m.hidden = m.dataset.room !== room;
+  $('livePanel').hidden = room !== 'live';
+  $('geminiPanel').hidden = room !== 'gemini';
+  $('alertsPanel').hidden = room !== 'alerts';
+  $('bar').hidden = room === 'alerts';
+  updateEmpty();
+  updateMic();
+}
+$('rooms').addEventListener('click', (e) => {
+  const next = e.target.closest('button')?.dataset.room;
+  if (next) { selectRoom(next); window.g2Glasses?.select(next); }
+});
+// 안경에서 칸을 넓히거나 닫을 때 glasses.js 가 부른다. 상시 대화는 칸을 넓힌 동안 켜진다.
+window.g2App = {
+  opened(next) { selectRoom(next); if (next === 'live') window.g2Live?.start(); },
+  closed() { window.g2Live?.stop(); },
+  ready() { window.g2Live?.resume(); },
+};
 
 // ---------- 음성 인식 (말하기) ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -294,7 +440,6 @@ const MIC_ERRORS = {
 };
 let rec = null;
 if (!SR) {
-  $('mic').disabled = true;
   $('mic').title = '이 브라우저는 음성 인식을 지원하지 않습니다';
 } else {
   $('mic').addEventListener('click', () => {
@@ -324,7 +469,9 @@ if (!SR) {
     }
   });
 }
+selectRoom('chat');
 </script>
+<script src="live.js"></script>
 <script src="glasses.js"></script>
 </body>
 </html>
