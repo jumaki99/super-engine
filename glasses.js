@@ -25,19 +25,16 @@
   const MAX_PAGES = 200;
   const ME = '나';
 
-  const room = (key, name, hint, detail = hint) => ({ key, name, hint, detail, pages: [], index: 0, turn: null, note: '' });
-  const rooms = [
-    room('chat', '대화', '휴대폰에서 말하거나 입력하세요.'),
-    room('live', '상시 대화', '누르면 넓어지고 계속 듣습니다.'),
-    room('gemini', 'Gemini', '휴대폰에서 말하거나 입력하세요.'),
-    room('alerts', '알림', '카톡 알림은 Even 앱 설정에서 켭니다.',
-      '아이폰에서는 이 앱이 카톡 알림을 읽거나 답장할 수 없습니다. Even 앱의 알림 설정에서 카카오톡을 켜면 알림이 안경에 뜹니다.'),
-  ];
-  const findRoom = (key) => rooms.find((r) => r.key === key);
+  // 기능 목록과 네 칸의 배치는 index.html 이 정한다.
+  const rooms = Object.fromEntries(Object.entries(window.g2App.features).map(([key, { name, hint, detail = hint }]) =>
+    [key, { key, name, hint, detail, pages: [], index: 0, turn: null, note: '' }]));
+  let slots = [...window.g2App.slots];
 
   let bridge = null, font = null, sdk = null, started = false;
-  let selected = 0, zoomed = false;
+  let selected = 0, zoomed = ''; // 고른 칸의 자리, 넓힌 기능(없으면 네 칸 화면)
   let shown = {}, shownLayout = '', drawing = false, dirty = false;
+  const PARTIAL_EVERY = 120;
+  let latest = null, partialTimer = 0;
   const waiting = []; // 글꼴 폭 계산이 준비되기 전에 들어온 대화
 
   const byteLength = (s) => new TextEncoder().encode(s).length;
@@ -90,51 +87,65 @@
     }));
   }
 
-  function addMessage(key, title, text) {
-    const r = findRoom(key);
+  // open: 아직 받는 중인 답
+  function addMessage(key, title, text, open = false) {
+    const r = rooms[key];
     if (!r || !text.trim()) return;
-    if (title !== ME && r.turn && !r.turn.answer) {
+    const at = r.index - (r.turn?.start || 0);
+    const growing = r.turn?.open; // 받는 중이던 답이면 보고 있던 쪽을 그대로 둔다
+    if (title !== ME && r.turn && (!r.turn.answer || growing)) {
       r.pages.length = r.turn.start; // 답을 기다리던 쪽을 답이 있는 쪽으로 바꾼다
-      Object.assign(r.turn, { title, answer: text });
+      Object.assign(r.turn, { title, answer: text, open });
     } else {
-      r.turn = title === ME ? { ask: `${ME}: ${text}`, title: '', answer: '' } : { ask: '', title, answer: text };
+      r.turn = title === ME ? { ask: key === 'translate' ? text : `${ME}: ${text}`, title: '', answer: '' } : { ask: '', title, answer: text };
       r.turn.start = r.pages.length;
     }
     r.pages.push(...turnPages(r.turn));
     const extra = Math.min(r.turn.start, Math.max(0, r.pages.length - MAX_PAGES));
     r.pages.splice(0, extra);
     r.turn.start -= extra;
-    r.index = r.turn.start;
+    r.index = Math.min(r.pages.length - 1, r.turn.start + (growing && title !== ME ? Math.max(0, at) : 0));
+    draw();
+  }
+
+  // 원고는 상태 줄과 제목 한 줄만 두고 화면을 다 쓴다.
+  const SCRIPT_TOP = TOP + LINE_HEIGHT;
+  const SCRIPT_LINES = Math.floor((HEIGHT - SCRIPT_TOP - EDGE) / LINE_HEIGHT);
+  function setScript(text) {
+    if (!font) return;
+    const r = rooms.prompter, parts = paginate(text, SCRIPT_LINES);
+    r.pages = parts.map((body, i) => ({ title: `${i + 1}/${parts.length}`, body }));
+    r.index = Math.min(r.index, Math.max(0, parts.length - 1));
     draw();
   }
 
   function move(step) {
     if (zoomed) {
-      const r = rooms[selected], next = r.index + step;
+      const r = rooms[zoomed], next = r.index + step;
       if (next < 0 || next >= r.pages.length) return;
       r.index = next;
     } else {
       const next = selected + step;
-      if (next < 0 || next >= rooms.length) return;
+      if (next < 0 || next >= slots.length) return;
       selected = next;
     }
     draw();
   }
 
-  function setZoom(on) {
-    if (zoomed === on) return;
-    zoomed = on;
+  function setZoom(key) {
+    if (zoomed === key) return;
+    zoomed = key;
     draw();
-    if (on) window.g2App?.opened(rooms[selected].key); else window.g2App?.closed();
+    if (key) window.g2App.opened(key); else window.g2App.closed();
   }
 
   // 네 칸 화면의 한 칸: 이름 한 줄, 질문 한 줄, 답 앞부분.
   function cellText(i) {
-    const r = rooms[i], lines = [(i === selected ? '● ' : '○ ') + r.name];
+    const r = rooms[slots[i]], lines = [(i === selected ? '● ' : '○ ') + r.name];
     if (r.turn?.ask) lines.push(r.turn.ask.replace(/\s+/g, ' '));
     if (r.note) lines.push(r.note);
     const left = CELL_LINES - lines.length;
-    const parts = paginate(r.turn ? plain(r.turn.answer) : r.note ? '' : r.hint, left, CELL_TEXT_WIDTH);
+    const parts = paginate(r.turn ? plain(r.turn.answer) : r.pages.length ? r.pages[r.index].body : r.note ? '' : r.hint, left, CELL_TEXT_WIDTH);
     const preview = parts.length > 1 ? parts[0].slice(0, -1) + '…' : parts[0];
     return [...lines.map((line) => font.pxTruncate(line, CELL_TEXT_WIDTH)), preview].filter(Boolean).join('\n');
   }
@@ -235,30 +246,40 @@
   function screen() {
     const cell = { paddingLength: PADDING, borderWidth: BORDER, borderColor: 6, borderRadius: RADIUS, isEventCapture: 0 };
     if (!zoomed) {
-      return { layout: 'grid', boxes: [...topBar(), ...rooms.map((_, i) => ({
+      return { layout: 'grid', boxes: [...topBar(), ...slots.map((_, i) => ({
         ...cell, paddingLength: CELL_PADDING, containerID: i + 1, containerName: 'cell' + i,
         xPosition: (i % 2) * (CELL_WIDTH + GAP), yPosition: TOP + (i >> 1) * (CELL_HEIGHT + GAP), width: CELL_WIDTH, height: CELL_HEIGHT,
         textColor: i === selected ? 4 : 2, isEventCapture: i === 0 ? 1 : 0, content: cellText(i),
       }))] };
     }
-    const r = rooms[selected];
+    const r = rooms[zoomed];
     const page = r.pages[r.index] || { ask: '', title: '', body: r.detail };
     const head = [r.name, page.title === r.name ? '' : page.title.replace(r.name + ' ', ''), r.note].filter(Boolean).join(' · ');
+    const headBox = { ...cell, containerID: 6, containerName: 'head', xPosition: PADDING + BORDER, width: WIDTH - EDGE, height: LINE_HEIGHT,
+      paddingLength: 0, borderWidth: 0, textColor: 2, content: font.pxTruncate(head.replace(/\s+/g, ' '), FULL_TEXT_WIDTH) };
+    if (r.key === 'prompter') {
+      return { layout: 'script', boxes: [
+        ...topBar(),
+        { ...headBox, yPosition: TOP },
+        { ...cell, containerID: 7, containerName: 'body', xPosition: 0, yPosition: SCRIPT_TOP, width: WIDTH, height: HEIGHT - SCRIPT_TOP,
+          textColor: 4, isEventCapture: 1, content: page.body },
+      ] };
+    }
     // 빈 글자는 이전 내용이 남을 수 있어 빈칸으로 지운다
     return { layout: 'full', boxes: [
       ...topBar(),
       { ...cell, containerID: 5, containerName: 'ask', xPosition: 0, yPosition: TOP, width: WIDTH, height: ASK_HEIGHT,
-        textColor: 3, content: page.ask || (r.key === 'alerts' ? '카카오톡과 휴대폰 알림' : '내가 한 말이 여기에 보입니다.') },
-      { ...cell, containerID: 6, containerName: 'head', xPosition: PADDING + BORDER, yPosition: HEAD_TOP, width: WIDTH - EDGE, height: LINE_HEIGHT,
-        paddingLength: 0, borderWidth: 0, textColor: 2, content: font.pxTruncate(head.replace(/\s+/g, ' '), FULL_TEXT_WIDTH) },
+        textColor: 3, content: page.ask || ({ alerts: '카카오톡과 휴대폰 알림', translate: '상대방이 한 말이 여기에 보입니다.' }[r.key] || '내가 한 말이 여기에 보입니다.') },
+      { ...headBox, yPosition: HEAD_TOP },
       { ...cell, containerID: 7, containerName: 'body', xPosition: 0, yPosition: BODY_TOP, width: WIDTH, height: BODY_HEIGHT,
         textColor: 4, isEventCapture: 1, content: page.body || ' ' },
     ] };
   }
 
-  const container = ({ boxes }) => {
+  const container = ({ layout, boxes }) => {
     const images = topIcons().map(({ icon, ...box }) => ({ ...box, yPosition: 0, width: ICON_WIDTH, height: ICON_HEIGHT }));
-    return { containerTotalNum: boxes.length + images.length, textObject: boxes, imageObject: images };
+    return { containerTotalNum: boxes.length + images.length, textObject: boxes, imageObject: images,
+      ...(layout === 'grid' && { menuObject: { menuItems: Object.values(rooms).map((r, i) => ({ itemID: i + 1, itemName: r.name })) } }) };
   };
   function remember({ layout, boxes }) {
     shownLayout = layout;
@@ -318,20 +339,24 @@
       let pretext;
       [sdk, pretext] = await Promise.all([import('./vendor/even_hub_sdk.js'), import('./vendor/pretext.js')]);
       font = pretext;
+      setScript(window.g2App.script);
       waiting.splice(0).forEach((args) => addMessage(...args));
       bridge = await sdk.waitForEvenAppBridge();
 
       const E = sdk.OsEventTypeList;
       bridge.onEvenHubEvent((event) => {
         if (event.audioEvent) { window.g2Glasses.onAudio?.(event.audioEvent.audioPcm); return; }
+        // 네 칸 화면의 메뉴: 고른 칸을 다른 기능으로 바꾼다
+        const picked = event.menuItemClickEvent && Object.keys(rooms)[event.menuItemClickEvent.itemID - 1];
+        if (picked) { window.g2App.setSlot(selected, picked); return; }
         const e = event.textEvent || event.sysEvent;
         if (!e) return;
         // 값이 0인 CLICK_EVENT 는 전송 중 빠져 undefined 로 올 수 있다.
         const type = e.eventType ?? E.CLICK_EVENT;
         if (type === E.SCROLL_BOTTOM_EVENT) move(1);
         else if (type === E.SCROLL_TOP_EVENT) move(-1);
-        else if (type === E.CLICK_EVENT) setZoom(!zoomed);
-        else if (type === E.DOUBLE_CLICK_EVENT) { if (zoomed) setZoom(false); else bridge.shutDownPageContainer(1); } // 끝낼지 묻는 창
+        else if (type === E.CLICK_EVENT) setZoom(zoomed ? '' : slots[selected]);
+        else if (type === E.DOUBLE_CLICK_EVENT) { if (zoomed) setZoom(''); else bridge.shutDownPageContainer(1); } // 끝낼지 묻는 창
         else if (type === E.FOREGROUND_ENTER_EVENT) { shown = {}; shownLayout = ''; draw(); updateBattery(); updateWeather(); }
       });
 
@@ -347,7 +372,7 @@
       bridge.onDeviceStatusChanged(updateBattery);
       updateBattery();
       updateWeather();
-      window.g2App?.ready();
+      window.g2App.ready();
       setInterval(() => { draw(); updateWeather(); }, 10000); // 바뀐 글자가 없으면 안경으로 보내지 않는다
     } catch (e) {
       phoneNote('안경 표시 오류: ' + e.message, 'bad');
@@ -360,15 +385,27 @@
     active = true;
     window.g2Glasses = {
       onAudio: null, // 안경 마이크를 켠 동안 소리 조각(16kHz 16비트 PCM)을 받을 함수
-      message(key, title, text) { font ? addMessage(key, title, text) : waiting.push([key, title, text]); },
+      // 받는 중인 답. 너무 자주 보내면 안경 쪽에 밀리므로 간격을 두고 마지막 것만 보낸다.
+      partial(key, title, text) {
+        latest = [key, title, text, true];
+        if (!font || partialTimer) return;
+        partialTimer = setTimeout(() => { partialTimer = 0; if (latest) addMessage(...latest); latest = null; }, PARTIAL_EVERY);
+      },
+      setScript,
+      message(key, title, text) {
+        latest = null;
+        font ? addMessage(key, title, text) : waiting.push([key, title, text]);
+      },
       status(key, text, isError) {
-        const r = findRoom(key);
+        const r = rooms[key];
         r.note = isError ? '' : text;
         if (isError) this.message(key, '오류', text); else draw();
       },
-      clear(key) { Object.assign(findRoom(key), { pages: [], index: 0, turn: null, note: '' }); draw(); },
-      open(key) { selected = rooms.indexOf(findRoom(key)); zoomed = true; draw(); },
-      select(key) { selected = rooms.indexOf(findRoom(key)); draw(); },
+      clear(key) { Object.assign(rooms[key], { pages: [], index: 0, turn: null, note: '' }); draw(); },
+      open(key) { zoomed = key; if (slots.includes(key)) selected = slots.indexOf(key); draw(); },
+      // 휴대폰에서 칸을 고르면 안경도 따라간다
+      select(key) { selected = slots.indexOf(key); if (zoomed) zoomed = key; draw(); },
+      setSlots(next) { slots = [...next]; if (zoomed && !slots.includes(zoomed)) zoomed = ''; draw(); },
       async microphone(on) {
         if (!started) throw new Error('안경 화면이 아직 준비되지 않았어요. 잠시 후 다시 해 주세요.');
         if (!await bridge.audioControl(on, sdk.AudioInputSource.Glasses) && on) throw new Error('안경 마이크를 켜지 못했어요. 연결과 권한을 확인해 주세요.');

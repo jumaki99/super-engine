@@ -19,7 +19,7 @@
   [hidden] { display: none !important; }
   body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text);
     font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
-  button, input, select { font: inherit; color: inherit; }
+  button, input, select, textarea { font: inherit; color: inherit; }
   button { border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 10px 16px; cursor: pointer; }
   button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
   button:disabled { opacity: .45; cursor: default; }
@@ -38,6 +38,7 @@
   .title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
   #glassesNote { margin: -4px auto 8px; }
   .icon { width: 44px; height: 44px; padding: 0; flex: none; display: grid; place-items: center; border-radius: 50%; }
+  .title h2 { font-size: 20px; }
   .title .icon { background: none; border-color: transparent; }
   #rooms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   #rooms button { display: grid; justify-items: center; gap: 3px; padding: 9px 2px 7px; font-size: 13px; color: var(--muted); white-space: nowrap; }
@@ -47,6 +48,8 @@
   main { max-width: 640px; margin: 0 auto; padding: 16px 16px 170px; }
   .panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
   .panel p { margin: 0 0 12px; } .panel p:last-child { margin: 0; }
+  textarea { display: block; resize: vertical; }
+  #slots { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
   #liveBtn, #wakeBtn { width: 100%; }
   #liveBtn.on, #wakeBtn.on { background: var(--bad); border-color: var(--bad); color: #fff; }
   #empty { text-align: center; color: var(--muted); padding: 56px 24px; margin: 0; }
@@ -65,7 +68,7 @@
   #status.bad { color: var(--bad); }
   #mic.on { background: var(--bad); border-color: var(--bad); color: #fff; }
 
-  input, select { width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); }
+  input, select, textarea { width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); }
   #settings { width: min(640px, 100%); max-width: none; max-height: 92dvh; margin: auto auto 0; padding: 0 16px calc(20px + env(safe-area-inset-bottom));
     border: 0; border-radius: 20px 20px 0 0; background: var(--bg); color: var(--text); }
   #settings::backdrop { background: rgb(0 0 0 / .5); }
@@ -81,24 +84,16 @@
     <h1>G2 대화</h1>
     <button class="icon" id="settingsBtn" aria-label="설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button>
   </div>
-  <div id="rooms">
-    <button data-room="chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg>대화</button>
-    <button data-room="live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>상시 대화</button>
-    <button data-room="gemini"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 5.5 3.5 8 9 9-5.5 1-8 3.5-9 9-1-5.5-3.5-8-9-9 5.5-1 8-3.5 9-9z"/></svg>Gemini</button>
-    <button data-room="alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15zM10 21h4"/></svg>알림</button>
-  </div>
+  <div id="rooms"></div>
 </header>
 
 <main>
-  <div class="panel" id="livePanel" hidden>
-    <p>켜 두면 버튼을 누르지 않아도 듣고 답합니다. 답을 읽는 동안에는 듣지 않습니다.</p>
-    <button class="primary" id="liveBtn">상시 대화 시작</button>
-  </div>
-  <div class="panel" id="geminiPanel" hidden>
-    <p>켜 두면 어느 칸에 있든 "제미나이, 내일 날씨 어때?"처럼 부를 때 Gemini가 답합니다. 이 앱이 열려 있는 동안에만 듣습니다.</p>
+  <div class="panel" id="panel">
+    <p id="panelText"></p>
+    <textarea id="script" rows="12" placeholder="여기에 원고를 붙여 넣으세요"></textarea>
+    <button class="primary" id="liveBtn">듣기 시작</button>
     <button class="primary" id="wakeBtn">제미나이 호출 켜기</button>
   </div>
-  <div class="panel" id="alertsPanel" hidden><p>아이폰에서는 이 앱이 카카오톡 등 다른 앱의 알림을 읽거나 답장할 수 없습니다. 알림을 안경에서 보려면 Even 앱의 Settings > Notifications > Glasses에서 켜고, Sources > Mobile apps에서 앱을 고르세요.</p></div>
   <p id="empty"></p>
   <div id="log"></div>
 </main>
@@ -114,22 +109,43 @@
 
 <dialog id="settings">
   <div class="title">
-    <h1>설정</h1>
+    <h2>설정</h2>
     <button id="settingsClose">완료</button>
   </div>
     <section class="panel">
-      <h2>대화</h2>
-      <label for="provider">대화와 상시 대화에서 답할 AI</label>
+      <h2>네 칸에 넣을 기능</h2>
+      <div id="slots">
+        <div><label for="slot0">왼쪽 위</label><select id="slot0"></select></div>
+        <div><label for="slot1">오른쪽 위</label><select id="slot1"></select></div>
+        <div><label for="slot2">왼쪽 아래</label><select id="slot2"></select></div>
+        <div><label for="slot3">오른쪽 아래</label><select id="slot3"></select></div>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>말하고 듣기</h2>
+      <label for="provider">상시 대화와 번역에서 답할 AI</label>
       <select id="provider">
         <option value="claude">Claude (Anthropic)</option>
         <option value="gpt">GPT (OpenAI)</option>
+        <option value="gemini">Gemini (Google)</option>
       </select>
-      <label for="stt">상시 대화와 제미나이 호출에서 듣는 방법</label>
+      <label for="stt">계속 들을 때 말을 알아듣는 방법</label>
       <select id="stt">
         <option value="browser">브라우저 음성 인식</option>
         <option value="gemini">안경 마이크 + Gemini (Even 앱 안에서만)</option>
       </select>
-      <p class="hint">안경 마이크를 고르면 상시 대화나 제미나이 호출을 켠 동안 주변에서 들리는 말소리가 Google Gemini로 전송되고, 아래 Gemini 키로 사용량이 청구될 수 있습니다.</p>
+      <p class="hint">안경 마이크를 고르면 상시 대화, 번역, 제미나이 호출을 켠 동안 주변에서 들리는 말소리가 Google Gemini로 전송되고, 아래 Gemini 키로 사용량이 청구될 수 있습니다.</p>
+      <label for="foreign">번역에서 상대방이 쓰는 언어</label>
+      <select id="foreign">
+        <option value="ja-JP">일본어</option>
+        <option value="en-US">영어</option>
+        <option value="zh-CN">중국어</option>
+        <option value="vi-VN">베트남어</option>
+        <option value="es-ES">스페인어</option>
+        <option value="fr-FR">프랑스어</option>
+        <option value="de-DE">독일어</option>
+      </select>
+      <p class="hint">안경 마이크로 들으면 언어를 자동으로 알아냅니다. 브라우저 음성 인식은 고른 언어만 알아듣습니다.</p>
       <label class="check"><input id="speak" type="checkbox" checked> 답을 소리로 읽어주기</label>
     </section>
     <p class="hint">API 키는 이 기기의 브라우저에만 저장되고, 해당 AI 회사 서버로만 전송됩니다.</p>
@@ -176,14 +192,66 @@ const store = {
 };
 
 const SYSTEM = '너는 이어폰으로 듣는 음성 대화 비서야. 한국어로, 짧고 자연스럽게 말하듯 답해. 목록·표·마크다운은 쓰지 마.';
-// 안경의 네 칸과 같은 방. 대화 기록은 방마다 따로 둔다.
-const histories = { chat: [], live: [], gemini: [] };
-let room = 'chat';
+// ---------- 칸에 넣을 수 있는 기능 ----------
+// 새 AI나 기능은 여기에 한 항목을 더하면 휴대폰 탭, 설정, 안경에 함께 나온다.
+//   ai: 이 칸에서 답할 AI (없으면 설정에서 고른 AI) / listen: 칸을 여는 동안 계속 듣기
+//   hint, detail: 안경의 네 칸 / 넓힌 화면에 보일 안내 / panel, empty: 휴대폰 안내
+const CHAT_ICON = '<path d="M4 5h16v11H10l-5 4v-4H4z"/>';
+const chatFeature = (name, ai) => ({ name, ai, icon: CHAT_ICON, hint: '휴대폰에서 말하거나 입력하세요.',
+  empty: name + '에게 물어보세요. 마이크를 누르고 말하거나 아래에 입력하면 됩니다.' });
+const FEATURES = {
+  claude: chatFeature('Claude', 'claude'),
+  gpt: chatFeature('GPT', 'gpt'),
+  gemini: { ...chatFeature('Gemini', 'gemini'), icon: '<path d="M12 3c1 5.5 3.5 8 9 9-5.5 1-8 3.5-9 9-1-5.5-3.5-8-9-9 5.5-1 8-3.5 9-9z"/>',
+    panel: '켜 두면 어느 칸에 있든 "제미나이, 내일 날씨 어때?"처럼 부를 때 Gemini가 답합니다. 이 앱이 열려 있는 동안에만 듣습니다.' },
+  live: { name: '상시 대화', listen: true, icon: '<path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/>',
+    hint: '누르면 넓어지고 계속 듣습니다.', empty: '아직 나눈 대화가 없습니다.',
+    panel: '켜 두면 버튼을 누르지 않아도 듣고 답합니다. 답을 읽는 동안에는 듣지 않습니다.' },
+  translate: { name: '번역', listen: true, icon: '<path d="M3 6h10M8 3v3M11 6c-1 4-4 7-8 9M5 9c1 3 4 5 7 6M12 21l4.5-11L21 21M13.5 17.5h6"/>',
+    hint: '누르면 상대방 말을 듣고 번역합니다.', empty: '상대방의 말을 듣거나 입력하면 번역과 답 두 가지가 나옵니다.',
+    panel: '상대방의 외국어를 한국어로 옮기고, 할 수 있는 답 두 가지를 한글 발음으로 보여 줍니다.',
+    system: translateSystem, partial: partialTranslation, format: formatTranslation },
+  prompter: { name: '프롬프터', noChat: true, script: true, icon: '<path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/>',
+    hint: '휴대폰에서 원고를 넣으세요.',
+    panel: '원고를 붙여 넣으면 안경에서 쓸어 넘기며 읽을 수 있습니다. 원고는 이 휴대폰에만 저장됩니다.' },
+  alerts: { name: '알림', noChat: true, icon: '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15zM10 21h4"/>',
+    hint: '카톡 알림은 Even 앱 설정에서 켭니다.',
+    detail: '아이폰에서는 이 앱이 카톡 알림을 읽거나 답장할 수 없습니다. Even 앱의 알림 설정에서 카카오톡을 켜면 알림이 안경에 뜹니다.',
+    panel: '아이폰에서는 이 앱이 카카오톡 등 다른 앱의 알림을 읽거나 답장할 수 없습니다. 알림을 안경에서 보려면 Even 앱의 Settings > Notifications > Glasses에서 켜고, Sources > Mobile apps에서 앱을 고르세요.' },
+};
+const histories = Object.fromEntries(Object.keys(FEATURES).map((key) => [key, []])); // 대화 기록은 기능마다 따로 둔다
+let room = '', slots = [];
+
+function translateSystem() {
+  const language = $('foreign').selectedOptions[0].textContent;
+  return `너는 외국어를 모르는 한국 사람을 돕는 통역사야. 사용자가 보내는 글은 상대방이 한 말이고, 대개 ${language}야. 다른 언어면 그 언어에 맞춰.
+다음 JSON만 답해. 설명이나 코드 표시는 쓰지 마.
+{"translation":"상대방 말의 자연스러운 한국어 번역","replies":[{"say":"한글로 적은 발음","meaning":"한국어 뜻"},{"say":"한글로 적은 발음","meaning":"한국어 뜻"}]}
+replies에는 내가 상대방에게 할 만한 짧은 답을 서로 다른 방향으로 정확히 두 개 넣어. say는 상대방의 언어로 말하는 답을 한국 사람이 그대로 읽을 수 있게 한글로만 적은 거야. 예: こんにちは는 곤니치와.
+받은 글이 한국어면 내가 하고 싶은 말이니, translation에는 그 말을 그대로 넣고 replies에는 그 뜻을 ${language}로 말하는 두 가지 방법을 넣어.`;
+}
+
+// 아직 다 오지 않은 JSON에서 번역문만 먼저 꺼낸다.
+function partialTranslation(soFar) {
+  return (soFar.match(/"translation"\s*:\s*"((?:[^"\\]|\\.)*)/)?.[1] || '').replace(/\\n/g, ' ').replace(/\\(.)/g, '$1');
+}
+
+// AI가 준 JSON을 화면에 보일 글(text)과 소리로 읽을 글(spoken)로 바꾼다.
+function formatTranslation(reply) {
+  try {
+    const { translation, replies } = JSON.parse(reply.slice(reply.indexOf('{'), reply.lastIndexOf('}') + 1));
+    if (!translation || !replies?.length) throw 0;
+    const choices = replies.slice(0, 2).map((r, i) => `${i + 1}) ${r.say}\n→ ${r.meaning}`);
+    return { text: [translation, ...choices].join('\n'), spoken: translation };
+  } catch {
+    return { text: reply, spoken: reply }; // 형식을 어기면 받은 그대로 보여 준다
+  }
+}
 
 // ---------- 설정 저장 ----------
 // gpt-5는 2026-12-11에 종료됐다. 예전에 저장된 값이 남아 있으면 새 기본값을 쓴다.
 if (store.get('gptModel', '') === 'gpt-5') store.set('gptModel', $('gptModel').value);
-for (const id of ['provider', 'claudeKey', 'claudeModel', 'gptKey', 'gptModel', 'geminiKey', 'geminiModel', 'stt']) {
+for (const id of ['provider', 'claudeKey', 'claudeModel', 'gptKey', 'gptModel', 'geminiKey', 'geminiModel', 'stt', 'foreign']) {
   const el = $(id);
   el.value = store.get(id, el.value);
   el.addEventListener('change', () => store.set(id, el.value));
@@ -219,10 +287,29 @@ function koreanVoice() {
   return vs.find((v) => v.lang && v.lang.toLowerCase().startsWith('ko')) || null;
 }
 
+let speakRun = 0;
+function stopSpeaking() { speakRun++; window.speechSynthesis?.cancel(); }
+
+// 답을 받는 동안 문장이 하나씩 완성될 때마다 바로 읽는다. read 는 다 읽으면 풀리는 약속을 돌려준다.
+function sentenceReader() {
+  stopSpeaking();
+  const mine = speakRun;
+  let done = 0, queue = Promise.resolve();
+  return {
+    read(text, last) {
+      const rest = text.slice(done);
+      const end = last ? rest.length : (rest.match(/^[\s\S]*(?:[.!?。？！](?=\s)|\n)/)?.[0].length || 0);
+      const part = rest.slice(0, end).replace(/[*#`_>]/g, '').trim();
+      done += end;
+      if (part) queue = queue.then(() => mine === speakRun && speak(part));
+      return queue;
+    },
+  };
+}
+
 function speak(text) {
   return new Promise((resolve) => {
     if (!('speechSynthesis' in window)) return resolve(false);
-    speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'ko-KR';
     const v = koreanVoice(); if (v) u.voice = v;
@@ -258,12 +345,29 @@ if (store.get('test1', '') === 'pass') $('test1Result').innerHTML = '<span class
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => {};
 
 // ---------- AI 호출 ----------
-async function callApi(who, url, headers, body) {
+// onEvent 를 주면 답을 다 기다리지 않고 받는 대로(서버 전송 이벤트) 하나씩 넘긴다.
+async function callApi(who, url, headers, body, onEvent) {
   let res;
   try {
     res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
   } catch {
     throw new Error(who + ' 서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.');
+  }
+  if (res.ok && onEvent) {
+    const reader = res.body.getReader(), decoder = new TextDecoder();
+    let rest = '';
+    for (;;) {
+      const { done, value } = await reader.read().catch(() => { throw new Error(who + '의 답을 받다가 연결이 끊겼어요. 다시 보내 주세요.'); });
+      const lines = (rest + (done ? '\n' : decoder.decode(value, { stream: true }))).split(/\r?\n/);
+      rest = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data:') || line.includes('[DONE]')) continue;
+        const event = JSON.parse(line.slice(5));
+        if (event.error) throw new Error(who + ' 오류: ' + (event.error.message || '답을 만들지 못했어요.'));
+        onEvent(event);
+      }
+      if (done) return;
+    }
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -284,59 +388,77 @@ function checkReply(who, text, refused, cutOff) {
   return text;
 }
 
-async function askClaude(messages) {
+// ask 함수들은 지금까지 받은 글을 onText 로 넘기고, 끝나면 전체 답을 돌려준다.
+async function askClaude(messages, system, onText) {
   const key = $('claudeKey').value.trim();
   if (!key) throw new Error('설정에 Claude API 키를 넣어주세요.');
   const model = $('claudeModel').value.trim();
+  let text = '', stop = '';
   // max_tokens에는 생각하는 토큰도 들어가므로 넉넉히 둔다. effort low는 음성 대화의 대기 시간을 줄인다(4.5 모델은 미지원).
-  const data = await callApi('Claude', 'https://api.anthropic.com/v1/messages', {
+  await callApi('Claude', 'https://api.anthropic.com/v1/messages', {
     'x-api-key': key,
     'anthropic-version': '2023-06-01',
     'anthropic-dangerous-direct-browser-access': 'true',
   }, {
-    model, max_tokens: 16000, system: SYSTEM, messages,
+    model, max_tokens: 16000, system, messages, stream: true,
     ...(/-4-5/.test(model) ? {} : { output_config: { effort: 'low' } }),
+  }, (e) => {
+    if (e.delta?.type === 'text_delta') onText(text += e.delta.text);
+    if (e.delta?.stop_reason) stop = e.delta.stop_reason;
   });
-  const text = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
-  return checkReply('Claude', text, data.stop_reason === 'refusal', data.stop_reason === 'max_tokens');
+  return checkReply('Claude', text.trim(), stop === 'refusal', stop === 'max_tokens');
 }
 
-async function askGPT(messages) {
+async function askGPT(messages, system, onText) {
   const key = $('gptKey').value.trim();
   if (!key) throw new Error('설정에 OpenAI API 키를 넣어주세요.');
-  const data = await callApi('GPT', 'https://api.openai.com/v1/chat/completions', { authorization: 'Bearer ' + key },
-    { model: $('gptModel').value.trim(), messages: [{ role: 'system', content: SYSTEM }, ...messages] });
-  const choice = data.choices?.[0];
-  return checkReply('GPT', (choice?.message?.content || '').trim(), !!choice?.message?.refusal, choice?.finish_reason === 'length');
+  const model = $('gptModel').value.trim();
+  let text = '', stop = '', refused = false;
+  await callApi('GPT', 'https://api.openai.com/v1/chat/completions', { authorization: 'Bearer ' + key },
+    { model, messages: [{ role: 'system', content: system }, ...messages], stream: true,
+      ...(/^gpt-[5-9]/.test(model) ? { reasoning_effort: 'low' } : {}) }, (e) => {
+      const choice = e.choices?.[0];
+      if (choice?.delta?.content) onText(text += choice.delta.content);
+      if (choice?.delta?.refusal) refused = true;
+      if (choice?.finish_reason) stop = choice.finish_reason;
+    });
+  return checkReply('GPT', text.trim(), refused, stop === 'length');
 }
 
-async function askGemini(messages) {
+async function askGemini(messages, system, onText) {
   const key = $('geminiKey').value.trim();
   if (!key) throw new Error('설정에 Gemini API 키를 넣어주세요.');
   return callGemini(key, {
-    systemInstruction: { parts: [{ text: SYSTEM }] },
+    systemInstruction: { parts: [{ text: system }] },
     contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-  });
+  }, { onText });
 }
 
-async function callGemini(key, body, allowEmpty) {
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent($('geminiModel').value.trim()) + ':generateContent';
-  const data = await callApi('Gemini', url, { 'x-goog-api-key': key }, body);
-  const answer = data.candidates?.[0];
-  const text = (answer?.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join('').trim();
-  const refused = !!data.promptFeedback?.blockReason || ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST'].includes(answer?.finishReason);
-  if (allowEmpty && !text && !refused) return '';
-  return checkReply('Gemini', text, refused, answer?.finishReason === 'MAX_TOKENS');
+async function callGemini(key, body, { onText = () => {}, allowEmpty } = {}) {
+  const model = $('geminiModel').value.trim();
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':streamGenerateContent?alt=sse';
+  // Gemini 3 부터는 생각하는 정도를 낮춰 빨리 답하게 한다(이전 모델은 이 설정이 없다).
+  if (/^gemini-([3-9]|\d\d)/.test(model)) body.generationConfig = { thinkingConfig: { thinkingLevel: 'low' } };
+  let text = '', stop = '', blocked = false;
+  await callApi('Gemini', url, { 'x-goog-api-key': key }, body, (e) => {
+    const answer = e.candidates?.[0];
+    const more = (answer?.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join('');
+    if (more) onText(text += more);
+    if (answer?.finishReason) stop = answer.finishReason;
+    if (e.promptFeedback?.blockReason) blocked = true;
+  });
+  const refused = blocked || ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST'].includes(stop);
+  if (allowEmpty && !text.trim() && !refused) return '';
+  return checkReply('Gemini', text.trim(), refused, stop === 'MAX_TOKENS');
 }
 
 function addMsg(where, role, text, who) {
-  window.g2Glasses?.message(where, who || '나', text);
   const d = document.createElement('div');
   d.className = 'msg ' + role;
   d.dataset.room = where;
   d.hidden = where !== room;
   if (who) { const s = document.createElement('small'); s.textContent = who; d.appendChild(s); }
-  d.appendChild(document.createTextNode(text));
+  d.appendChild(document.createTextNode(text)); // send 가 받는 대로 이 글을 바꾼다
   $('log').appendChild(d);
   updateEmpty();
   d.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -349,16 +471,11 @@ function setBusy(on) {
   if (on) window.g2Live?.hush();
   $('send').disabled = on; $('clearBtn').disabled = on; updateMic();
 }
-const EMPTY = {
-  chat: 'Claude나 GPT에게 물어보세요. 마이크를 누르고 말하거나 아래에 입력하면 됩니다.',
-  live: '아직 나눈 대화가 없습니다.',
-  gemini: 'Gemini에게 물어보세요. 마이크를 누르고 말하거나 아래에 입력하면 됩니다.',
-};
 function updateEmpty() {
-  $('empty').textContent = EMPTY[room] || '';
-  $('empty').hidden = !EMPTY[room] || !!document.querySelector(`#log [data-room="${room}"]`);
+  $('empty').textContent = FEATURES[room].empty || '';
+  $('empty').hidden = !FEATURES[room].empty || !!document.querySelector(`#log [data-room="${room}"]`);
 }
-function updateMic() { $('mic').disabled = busy || !SR || room === 'alerts' || window.g2Live?.on || (window.g2Live?.wake && $('stt').value === 'browser'); }
+function updateMic() { $('mic').disabled = busy || !SR || FEATURES[room].noChat || window.g2Live?.on || (window.g2Live?.wake && $('stt').value === 'browser'); }
 
 let lastReply = '';
 let speaking = Promise.resolve(); // 답을 읽는 중이면 끝날 때 풀린다. 상시 대화가 자기 목소리를 듣지 않게 한다.
@@ -368,24 +485,43 @@ const AIS = { claude: ['Claude', askClaude], gpt: ['GPT', askGPT], gemini: ['Gem
 async function send(text, where = room) {
   text = (text || '').trim();
   if (!text) return false;
-  if (where === 'alerts') { setStatus('알림 칸에서는 대화할 수 없어요. 다른 칸을 골라 주세요.', 'bad'); return false; }
+  const feature = FEATURES[where];
+  if (feature.noChat) { setStatus('알림 칸에서는 대화할 수 없어요. 다른 칸을 골라 주세요.', 'bad'); return false; }
   if (busy) { $('text').value = text; return false; }
   setBusy(true);
-  const [who, ask] = AIS[where === 'gemini' ? 'gemini' : $('provider').value];
+  const [who, ask] = AIS[feature.ai || $('provider').value];
   const history = histories[where];
   const bubble = addMsg(where, 'user', text);
+  window.g2Glasses?.message(where, '나', text);
   history.push({ role: 'user', content: text });
   setStatus(who + '가 생각하는 중…', '', where);
+  let answer = null;
+  const show = (text) => {
+    if (!answer) { answer = addMsg(where, 'assistant', text, who); setStatus('', '', where); }
+    answer.lastChild.data = text;
+    if (where === room) answer.scrollIntoView({ block: 'end' });
+  };
+  const reader = $('speak').checked ? sentenceReader() : null;
   try {
-    const reply = await ask(history);
+    const reply = await ask(history, feature.system ? feature.system() : SYSTEM, (soFar) => {
+      const text = feature.partial ? feature.partial(soFar) : soFar;
+      if (!text) return;
+      show(text);
+      window.g2Glasses?.partial(where, who, text);
+      if (!feature.format) reader?.read(text);
+    });
     history.push({ role: 'assistant', content: reply });
-    addMsg(where, 'assistant', reply, who);
+    const { text: full, spoken } = feature.format ? feature.format(reply) : { text: reply, spoken: reply };
+    show(full);
+    window.g2Glasses?.message(where, who, full);
     setStatus('', '', where);
-    lastReply = reply;
-    if ($('speak').checked) speaking = speak(reply.replace(/[*#`_>]/g, ''));
+    lastReply = spoken;
+    if (reader) speaking = reader.read(spoken, true);
     return true;
   } catch (e) {
     history.pop();
+    answer?.remove();
+    stopSpeaking();
     // 다시 말하지 않고 '보내기'만 눌러도 되도록 질문을 입력칸에 돌려놓는다.
     if (where === room && !window.g2Live?.on && !window.g2Live?.wake && !$('text').value) { $('text').value = text; bubble.remove(); updateEmpty(); }
     setStatus(e.message, 'bad', where);
@@ -398,7 +534,7 @@ async function send(text, where = room) {
 $('send').addEventListener('click', () => { unlockAudio(); const t = $('text').value; $('text').value = ''; send(t); });
 $('text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) $('send').click(); });
 $('clearBtn').addEventListener('click', () => { 
-  if (histories[room]) histories[room] = [];
+  histories[room] = [];
   document.querySelectorAll(`#log [data-room="${room}"]`).forEach((m) => m.remove());
   updateEmpty(); $('settings').close();
   setStatus(''); window.g2Glasses?.clear(room);
@@ -406,15 +542,18 @@ $('clearBtn').addEventListener('click', () => {
 
 // ---------- 칸 고르기 ----------
 function selectRoom(next) {
-  if (next !== 'live') window.g2Live?.stop();
+  if (next !== window.g2Live?.on) window.g2Live?.stop();
   if (next !== room) { $('status').textContent = ''; $('status').className = ''; }
   room = next;
   for (const b of $('rooms').children) b.classList.toggle('on', b.dataset.room === room);
   for (const m of $('log').children) m.hidden = m.dataset.room !== room;
-  $('livePanel').hidden = room !== 'live';
-  $('geminiPanel').hidden = room !== 'gemini';
-  $('alertsPanel').hidden = room !== 'alerts';
-  $('bar').hidden = room === 'alerts';
+  const { panel, listen, noChat } = FEATURES[room];
+  $('panel').hidden = !panel;
+  $('panelText').textContent = panel || '';
+  $('script').hidden = !FEATURES[room].script;
+  $('liveBtn').hidden = !listen;
+  $('wakeBtn').hidden = room !== 'gemini';
+  $('bar').hidden = !!noChat;
   updateEmpty();
   updateMic();
 }
@@ -422,10 +561,40 @@ $('rooms').addEventListener('click', (e) => {
   const next = e.target.closest('button')?.dataset.room;
   if (next) { selectRoom(next); window.g2Glasses?.select(next); }
 });
+
+// ---------- 네 칸에 넣을 기능 고르기 ----------
+function setSlot(position, key) {
+  const other = slots.indexOf(key);
+  if (other >= 0) slots[other] = slots[position]; // 이미 다른 칸에 있으면 서로 바꾼다
+  slots[position] = key;
+  store.set('slots', slots.join());
+  showSlots();
+  window.g2Glasses?.setSlots(slots);
+  if (!slots.includes('gemini')) window.g2Live?.setWake(false); // 호출을 끌 버튼이 Gemini 칸에 있다
+  if (!slots.includes(room)) selectRoom(key);
+}
+function showSlots() {
+  $('rooms').innerHTML = slots.map((key) => `<button data-room="${key}"><svg viewBox="0 0 24 24" aria-hidden="true">${FEATURES[key].icon}</svg>${FEATURES[key].name}</button>`).join('');
+  for (const b of $('rooms').children) b.classList.toggle('on', b.dataset.room === room);
+  slots.forEach((key, i) => { $('slot' + i).value = key; });
+}
+const saved = store.get('slots', '').split(',').filter((key) => FEATURES[key]);
+slots = new Set(saved).size === 4 ? saved : [$('provider').value === 'gpt' ? 'gpt' : 'claude', 'live', 'gemini', 'translate'];
+for (let i = 0; i < 4; i++) {
+  $('slot' + i).innerHTML = Object.entries(FEATURES).map(([key, f]) => `<option value="${key}">${f.name}</option>`).join('');
+  $('slot' + i).addEventListener('change', (e) => setSlot(i, e.target.value));
+}
+showSlots();
+$('script').value = store.get('script', '');
+$('script').addEventListener('input', () => { store.set('script', $('script').value); window.g2Glasses?.setScript($('script').value); });
 // 안경에서 칸을 넓히거나 닫을 때 glasses.js 가 부른다. 상시 대화는 칸을 넓힌 동안 켜진다.
 window.g2App = {
-  opened(next) { selectRoom(next); if (next === 'live') window.g2Live?.start(); },
+  features: FEATURES,
+  get slots() { return slots; },
+  setSlot,
+  opened(next) { selectRoom(next); if (FEATURES[next].listen) window.g2Live?.start(next); },
   closed() { window.g2Live?.stop(); },
+  get script() { return $('script').value; },
   ready() { window.g2Live?.resume(); },
 };
 
@@ -445,7 +614,7 @@ if (!SR) {
   $('mic').addEventListener('click', () => {
     unlockAudio();
     if (rec) { rec.stop(); return; }
-    window.speechSynthesis?.cancel();
+    stopSpeaking();
     rec = new SR();
     rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = false;
     let finalText = '', heard = '', error = '';
@@ -469,7 +638,7 @@ if (!SR) {
     }
   });
 }
-selectRoom('chat');
+selectRoom(slots[0]);
 </script>
 <script src="live.js"></script>
 <script src="glasses.js"></script>
